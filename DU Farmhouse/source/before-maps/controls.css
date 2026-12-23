@@ -1,0 +1,11 @@
+.surfaceCtrl{padding:15px 20px;border-bottom:1px solid #d9e3df;font-size:13px;background:#f5f9f7;color:#1b4241;font-variant-numeric:tabular-nums}
+.surfaceCtrl .frow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.surfaceCtrl b{color:#006d63;float:right;margin-left:8px}
+.surfaceCtrl select,.surfaceCtrl button{font-size:12px;padding:6px 10px;max-width:130px;flex:0 0 auto}
+.surfaceCtrl label,.surfaceCtrl summary{font-weight:600;display:block}
+.surfaceCtrl input{accent-color:#117967;vertical-align:middle}
+.surfaceCtrl input[type=range]{margin:4px 0 10px;width:100%;height:22px;display:block;cursor:pointer}
+.surfaceCtrl summary{display:list-item;margin-top:10px;cursor:pointer}
+.surfaceCtrl p{margin:10px 0;color:#49605b;font-size:12px}
+.surfaceCtrl #restoreFit{max-width:none}
+@media(max-width:760px){.surfaceCtrl{padding:10px 15px}.surfaceCtrl input[type=range]{margin:2px 0 6px}}

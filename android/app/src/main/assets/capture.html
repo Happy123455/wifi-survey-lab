@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New Room Capture</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  header { padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 6px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  #cam { position: relative; margin: 0 16px; height: 40vh; border-radius: 14px; background: #111; overflow: hidden; display: grid; place-items: center; color: #bbb; font-size: 13px; text-align: center; padding: 16px; }
+  #plan { flex: 1; min-height: 120px; margin: 10px 16px 0; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); position: relative; }
+  #plan canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #status { margin: 8px 16px 0; min-height: 2.8em; }
+  .bar { display: flex; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .bar .btn { flex: 1; }
+  #finish { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; align-items: end; z-index: 10; }
+  #finish[hidden] { display: none; }
+  .sheet { background: var(--bg); border-radius: 18px 18px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; max-width: 560px; width: 100%; margin: 0 auto; }
+  .sheet h2 { margin: 0; font-size: 18px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row input { flex: 1; }
+  label.chk { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<header>
+  <button class="btn" id="back" aria-label="Back to rooms">←</button>
+  <h1>New room</h1>
+  <span class="lbl" id="count">0 corners</span>
+</header>
+<div id="cam">Starting the camera…</div>
+<div class="note" id="status"></div>
+<div id="plan"><canvas id="cv"></canvas></div>
+<div class="bar">
+  <button class="btn" id="undo" disabled>Undo</button>
+  <button class="btn" id="here" title="Use where the phone is instead of the crosshair">Mark where I stand</button>
+  <button class="btn primary" id="mark">Mark corner</button>
+</div>
+<div class="bar" style="padding-top:0">
+  <button class="btn" id="done" disabled>Finish room (0 corners)</button>
+</div>
+
+<div id="finish" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="fh">
+    <h2 id="fh">Save room</h2>
+    <div class="row"><span class="lbl" style="min-width:64px">Name</span><input type="text" id="name" maxlength="40" placeholder="Living room"></div>
+    <div class="row"><span class="lbl" style="min-width:64px">Ceiling</span><input type="number" id="ceil" min="1.8" max="6" step="0.05" value="2.70"><span>m</span>
+      <button class="btn" id="measure">Measure</button></div>
+    <div class="note" id="ceilnote">Tap <b>Measure</b> and aim the crosshair at the top of any corner, where the walls meet the ceiling.</div>
+    <label class="chk" id="sqrow"><input type="checkbox" id="square" checked> Straighten walls that are almost square</label>
+    <div class="note" id="summary"></div>
+    <div class="row"><button class="btn" id="cancel" style="flex:1">Keep marking</button><button class="btn primary" id="save" style="flex:2">Save and map signal</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="rooms-lib.js"></script>
+<script src="compass.js"></script>
+<script>
+(function () {
+  'use strict';
+  const N = window.Native || null;
+  const $ = s => document.querySelector(s);
+  let toastT; const say = (m, ms) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms || 2600); };
+
+  const match = Compass.matcher();
+  const A = { on: false, pose: null, tracking: false, reason: '', floorY: null, corners: [], ceilMode: false, ceilLive: null };
+  const REASONS = { INSUFFICIENT_LIGHT: 'too dark — turn on a light', EXCESSIVE_MOTION: 'moving too fast — slow down',
+    INSUFFICIENT_FEATURES: 'the camera sees a plain surface — point it at furniture or a patterned floor', CAMERA_UNAVAILABLE: 'the camera is busy', BAD_STATE: 'restarting', NONE: 'getting started — move the phone slowly' };
+
+  /* ---------- camera ---------- */
+  function placePreview() {
+    if (!N || !N.arPreview) return;
+    const r = $('#cam').getBoundingClientRect();
+    if ($('#finish').hidden || A.ceilMode) N.arPreview(r.left, r.top, r.width, r.height);
+    else N.arPreview(0, 0, 1, 1);
+  }
+  window.__arState = (state, msg) => {
+    A.on = state === 'running';
+    if (A.on) { try { N.arCrosshair(true); } catch (e) { } placePreview(); $('#cam').textContent = ''; }
+    else $('#cam').textContent = state === 'error' ? 'Camera problem: ' + msg : 'Camera stopped.';
+    render();
+  };
+  window.__arPose = p => {
+    A.pose = p; A.tracking = p.tracking === 'TRACKING';
+    if (!A.tracking) { A.reason = p.reason || ''; return; }
+    // Floor = lowest upward plane found clearly below the phone; never jump up onto a bed or table.
+    if (Math.hypot(p.fx, p.fz) > 0.5) match.add(Math.atan2(p.fx, -p.fz) * 180 / Math.PI); // compass against camera: finds north
+    if (p.floor != null && p.y - p.floor > 0.6 && (A.floorY == null || p.floor < A.floorY)) A.floorY = p.floor;
+  };
+  addEventListener('resize', () => { placePreview(); draw(); });
+
+  // Where the crosshair hits the floor (AR coordinates), or why it can't.
+  function aim() {
+    const p = A.pose;
+    if (!A.on) return { why: 'Camera is off.' };
+    if (!A.tracking || !p || p.x == null) return { why: `Tracking paused: ${REASONS[A.reason] || 'move the phone slowly'}.` };
+    if (A.floorY == null) return { why: 'Finding the floor — point the camera at the floor and move it slowly side to side.' };
+    if (p.dx == null) return { why: 'Update the app to aim with the crosshair.' };
+    if (p.dy > -0.08) return { why: 'Tilt the phone down so the crosshair is on the floor.' };
+    const t = (A.floorY - p.y) / p.dy, x = p.x + t * p.dx, z = p.z + t * p.dz, dist = Math.hypot(x - p.x, z - p.z);
+    if (dist > 8) return { why: 'That spot is too far away — walk closer.' };
+    return { x, z, dist };
+  }
+  // Ceiling height: the point on the camera ray closest (seen from above) to the vertical line through a marked corner.
+  function aimCeiling() {
+    const p = A.pose; if (!A.tracking || !p || p.dx == null || A.floorY == null || !A.corners.length) return null;
+    if (p.dy < 0.1) return null;
+    const hh = p.dx * p.dx + p.dz * p.dz; if (hh < 1e-4) return null;
+    let best = null;
+    A.corners.forEach(c => {
+      const s = ((c[0] - p.x) * p.dx + (c[1] - p.z) * p.dz) / hh; if (s <= 0) return;
+      const off = Math.hypot(p.x + s * p.dx - c[0], p.z + s * p.dz - c[1]);
+      if (off < 0.6 && (!best || off < best.off)) best = { off, h: p.y + s * p.dy - A.floorY };
+    });
+    return best && best.h > 1.6 && best.h < 6 ? best.h : null;
+  }
+
+  /* ---------- marking ---------- */
+  function addCorner(x, z) {
+    const last = A.corners[A.corners.length - 1];
+    if (last && Math.hypot(x - last[0], z - last[1]) < 0.3) { say('That’s the same corner as last time — aim at the next one.'); return; }
+    const first = A.corners[0];
+    if (A.corners.length >= 3 && Math.hypot(x - first[0], z - first[1]) < 0.4) { openFinish(); return; } // back at the start: close the shape
+    A.corners.push([x, z]); say(`Corner ${A.corners.length} marked`, 1400); render();
+  }
+  $('#mark').onclick = () => { const a = aim(); if (a.why) { say(a.why, 3500); return; } addCorner(a.x, a.z); };
+  $('#here').onclick = () => {
+    const p = A.pose; if (!A.tracking || !p) { say('Wait until the camera is tracking.', 3000); return; }
+    addCorner(p.x, p.z);
+  };
+  $('#undo').onclick = () => { A.corners.pop(); render(); };
+  $('#done').onclick = openFinish;
+  $('#back').onclick = () => { if (!A.corners.length || confirm('Leave without saving this room?')) location.href = 'rooms.html'; };
+
+  /* ---------- shape clean-up ---------- */
+  // Rotate so the walls line up with the screen, then shift so the room starts at (0.3, 0.3).
+  function transform(c) {
+    let C = 0, S = 0;
+    for (let i = 0; i < c.length; i++) {
+      const a = c[i], b = c[(i + 1) % c.length], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez), th = Math.atan2(ez, ex);
+      C += L * Math.cos(4 * th); S += L * Math.sin(4 * th);
+    }
+    const phi = -Math.atan2(S, C) / 4, qr = Math.cos(phi), qi = Math.sin(phi);
+    const rot = c.map(([x, z]) => [x * qr - z * qi, x * qi + z * qr]);
+    const mx = Math.min(...rot.map(p => p[0])) - 0.3, mz = Math.min(...rot.map(p => p[1])) - 0.3;
+    const room = rot.map(([x, z]) => [x - mx, z - mz]);
+    return { room, qr, qi, a1: { x: c[0][0], z: c[0][1] }, r1: { x: room[0][0], z: room[0][1] } };
+  }
+  function squareUp(pts) {
+    const p = pts.map(q => q.slice()), lim = Math.tan(12 * Math.PI / 180);
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1];
+      if (Math.abs(dz) < lim * Math.abs(dx)) { const m = (a[1] + b[1]) / 2; a[1] = b[1] = m; }
+      else if (Math.abs(dx) < lim * Math.abs(dz)) { const m = (a[0] + b[0]) / 2; a[0] = b[0] = m; }
+    }
+    return p;
+  }
+  const round2 = p => p.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]);
+  function shape() {
+    const t = transform(A.corners);
+    t.final = round2($('#square').checked ? squareUp(t.room) : t.room);
+    return t;
+  }
+
+  /* ---------- finish sheet ---------- */
+  function openFinish() {
+    if (A.corners.length < 3) { say('Mark at least 3 corners first.'); return; }
+    $('#finish').hidden = false; A.ceilMode = false; placePreview();
+    if (!$('#name').value) $('#name').value = 'Room ' + (Rooms.list().length + 1);
+    summary();
+  }
+  function summary() {
+    const s = shape(), c = s.final, walls = c.map((p, i) => Math.hypot(c[(i + 1) % c.length][0] - p[0], c[(i + 1) % c.length][1] - p[1]).toFixed(2));
+    $('#summary').innerHTML = `<b>${c.length} walls:</b> ${walls.join(' · ')} m — floor area <b>${Rooms.area(c).toFixed(1)} m²</b>.`;
+  }
+  $('#square').onchange = summary;
+  $('#cancel').onclick = () => { $('#finish').hidden = true; A.ceilMode = false; placePreview(); };
+  $('#measure').onclick = () => {
+    if (A.ceilMode) { // second tap: take the reading
+      if (A.ceilLive == null) { say('Aim at the top of a corner you marked, where it meets the ceiling.', 3500); return; }
+      $('#ceil').value = A.ceilLive.toFixed(2); A.ceilMode = false; $('#measure').textContent = 'Measure';
+      $('#ceilnote').innerHTML = `Measured <b>${A.ceilLive.toFixed(2)} m</b>. You can still type a different number.`; placePreview(); return;
+    }
+    A.ceilMode = true; $('#measure').textContent = 'Use this'; placePreview();
+    $('#ceilnote').innerHTML = 'Aim the crosshair (camera view above) at the <b>top of a corner</b> you marked, then tap <b>Use this</b>.';
+  };
+  $('#save').onclick = () => {
+    const ceil = Math.min(6, Math.max(1.8, +$('#ceil').value || 2.7));
+    const s = shape(), id = Rooms.newId();
+    const room = { id, name: ($('#name').value || 'New room').trim().slice(0, 40), ceil, corners: s.final, created: Date.now() };
+    if (N && N.arSessionId && A.on) room.ar = { session: N.arSessionId(), a1: s.a1, r1: s.r1, qr: s.qr, qi: s.qi, s: 1, floorY: A.floorY };
+    const n = match.north();
+    if (n != null) Compass.saveNorth(id, n - Math.atan2(s.qi, s.qr) * 180 / Math.PI, 'auto'); // the saved room is turned to line its walls up
+    Rooms.put(room);
+    try { N && N.arCrosshair(false); } catch (e) { }
+    location.href = 'room.html?id=' + encodeURIComponent(id); // the camera keeps running, so the room is already lined up
+  };
+
+  /* ---------- status + live plan ---------- */
+  function render() {
+    const n = A.corners.length;
+    $('#count').textContent = n + (n === 1 ? ' corner' : ' corners');
+    $('#undo').disabled = !n;
+    $('#done').disabled = n < 3; $('#done').textContent = n < 3 ? `Finish room (need ${3 - n} more)` : `Finish room (${n} corners)`;
+  }
+  function status() {
+    let html;
+    if (A.ceilMode) { const h = aimCeiling(); A.ceilLive = h; html = h ? `Ceiling: <b>${h.toFixed(2)} m</b> high` : 'Aim at the top of a corner you marked…'; $('#ceilnote').innerHTML = html + ' — tap <b>Use this</b> when it looks right.'; return; }
+    const a = aim();
+    if (a.why) html = a.why;
+    else if (!A.corners.length) html = `<b>Corner 1:</b> aim the yellow crosshair at a floor corner (where two walls meet the floor) and tap <b>Mark corner</b>. ${a.dist.toFixed(1)} m away.`;
+    else html = `<b>Corner ${A.corners.length + 1}:</b> go round the room in order and aim at the next corner. ${a.dist.toFixed(1)} m away. When you’re back at corner 1, tap <b>Finish room</b>.`;
+    if (!N) html = 'Room capture needs the Android app with camera tracking. ' + html;
+    if ($('#status').innerHTML !== html) $('#status').innerHTML = html;
+  }
+  const cv = $('#cv'), g = cv.getContext('2d');
+  function draw() {
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue('--ink'), acc = cs.getPropertyValue('--accent'), mut = cs.getPropertyValue('--muted');
+    const p = A.tracking ? A.pose : null, a = aim();
+    const pts = A.corners.slice(); if (p) pts.push([p.x, p.z]); if (!a.why) pts.push([a.x, a.z]);
+    if (!pts.length) { g.fillStyle = mut; g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText('Your room plan appears here', W / 2, H / 2); return; }
+    const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const k = Math.min(70, Math.min((W - 40) / Math.max(Math.max(...xs) - Math.min(...xs), 2), (H - 40) / Math.max(Math.max(...zs) - Math.min(...zs), 2)));
+    const P = ([x, z]) => [W / 2 + (x - cx) * k, H / 2 + (z - cz) * k];
+    // 1 m grid
+    g.strokeStyle = mut; g.globalAlpha = .15; g.lineWidth = 1; g.beginPath();
+    for (let x = Math.floor(cx - W / 2 / k); x <= cx + W / 2 / k; x++) { const X = W / 2 + (x - cx) * k; g.moveTo(X, 0); g.lineTo(X, H); }
+    for (let z = Math.floor(cz - H / 2 / k); z <= cz + H / 2 / k; z++) { const Z = H / 2 + (z - cz) * k; g.moveTo(0, Z); g.lineTo(W, Z); }
+    g.stroke(); g.globalAlpha = 1;
+    const c = A.corners;
+    if (c.length) {
+      g.strokeStyle = acc; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+      c.forEach((q, i) => { const [X, Z] = P(q); i ? g.lineTo(X, Z) : g.moveTo(X, Z); }); g.stroke();
+      if (!a.why) { g.setLineDash([6, 6]); g.lineWidth = 2; g.beginPath(); g.moveTo(...P(c[c.length - 1])); g.lineTo(...P([a.x, a.z])); if (c.length >= 2) g.lineTo(...P(c[0])); g.stroke(); g.setLineDash([]); }
+      g.font = '600 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 0; i + 1 < c.length; i++) { // wall lengths
+        const [X1, Z1] = P(c[i]), [X2, Z2] = P(c[i + 1]), L = Math.hypot(c[i + 1][0] - c[i][0], c[i + 1][1] - c[i][1]);
+        g.fillStyle = ink; g.fillText(L.toFixed(2) + ' m', (X1 + X2) / 2, (Z1 + Z2) / 2 - 10);
+      }
+      c.forEach((q, i) => { const [X, Z] = P(q); g.fillStyle = acc; g.beginPath(); g.arc(X, Z, 10, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(i + 1, X, Z + .5); });
+    }
+    if (!a.why) { const [X, Z] = P([a.x, a.z]); g.strokeStyle = '#e0a800'; g.lineWidth = 2.5; g.beginPath(); g.arc(X, Z, 8, 0, 7); g.moveTo(X - 13, Z); g.lineTo(X + 13, Z); g.moveTo(X, Z - 13); g.lineTo(X, Z + 13); g.stroke(); }
+    if (p) { // phone + facing
+      const [X, Z] = P([p.x, p.z]), h = Math.hypot(p.fx, p.fz) || 1, ux = p.fx / h, uz = p.fz / h;
+      g.fillStyle = ink; g.beginPath(); g.moveTo(X + ux * 14, Z + uz * 14); g.lineTo(X - uz * 7 - ux * 5, Z + ux * 7 - uz * 5); g.lineTo(X + uz * 7 - ux * 5, Z - ux * 7 - uz * 5); g.closePath(); g.fill();
+    }
+  }
+  setInterval(() => { status(); draw(); }, 100);
+  render();
+
+  /* ---------- start ---------- */
+  if (N && N.arStart) {
+    try { if (N.arRunning && N.arRunning()) window.__arState('running', ''); } catch (e) { }
+    N.arStart();
+  } else $('#cam').textContent = 'Camera tracking needs the WiFi Survey Lab Android app.';
+  window.__capture = { A, aim, shape };
+})();
+</script>
+</body>
+</html>

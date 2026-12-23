@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="DU Farmhouse" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/ic_levels" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true">
+        <activity android:name=".Viewer" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

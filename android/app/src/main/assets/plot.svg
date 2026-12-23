@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 208" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 24V0H24" stroke="#ACF3D8" opacity=".23"/>
+      <path d="M0 3V0H3" stroke="#ACF3D8" opacity=".46"/>
+    </pattern>
+    <path id="ridge" d="M-7 141C73 179 99 110 81 86S59 43 122 15S199 33 237 -12"/>
+    <g id="pin"><circle r="8" fill="#104C45"/><circle r="5" fill="#D2FD80" stroke="#fff" stroke-width="1.8"/></g>
+  </defs>
+  <path fill="url(#grid)" d="M0 0H230V208H0Z"/>
+  <g stroke="#79B9A6" stroke-width="1.15" opacity=".48">
+    <use href="#ridge" x="-44" y="-29"/><use href="#ridge" x="-34" y="-22"/><use href="#ridge" x="-24" y="-15"/>
+    <use href="#ridge" x="-12" y="-8"/><use href="#ridge"/><use href="#ridge" x="13" y="7"/>
+    <path d="M42 212Q52 171 127 171C177 171 139 85 232 93M55 212Q63 182 130 181C187 180 150 94 232 104M69 212Q78 192 133 191C197 191 159 104 232 116M88 212Q100 202 139 202C206 201 169 117 232 128M156 212C210 203 187 130 232 141M178 213C217 195 196 151 232 154"/>
+  </g>
+  <path d="M52 126L78 58L156 38L190 111L129 162Z" stroke="#D2FD80" stroke-width="2.8" fill="#C9FC77" fill-opacity=".16"/>
+  <path d="M78 58L129 162L156 38" stroke="#E8FFEF" stroke-dasharray="4 5" stroke-width="1.5" opacity=".8"/>
+  <use href="#pin" x="52" y="126"/><use href="#pin" x="78" y="58"/><use href="#pin" x="156" y="38"/><use href="#pin" x="190" y="111"/><use href="#pin" x="129" y="162"/>
+</svg>

@@ -1,0 +1,15 @@
+{
+  "name": "darshan-campus-viewer",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "scripts": {
+    "build": "node pack.mjs"
+  },
+  "devDependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10"
+  }
+}

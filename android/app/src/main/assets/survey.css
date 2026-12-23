@@ -1,0 +1,46 @@
+/* Signal survey overlay on top of the Marble Bedroom Suite map */
+:root { --sheet-h: 0px; --good:#1a9850; --bad:#d7301f; }
+#closetBtn, #closet, #hint { display: none !important; }
+#pad { bottom: calc(var(--sheet-h) + 16px) !important; }
+
+#sv-sheet {
+  position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+  max-width: 520px; margin: 0 auto; max-height: 62vh; overflow: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 16px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); font-size: 13px;
+}
+#sv-sheet.min > .sv-more, #sv-sheet.min > #sv-how { display: none; }
+.sv-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sv-live { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: stretch; }
+.sv-tile { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--chip); min-width: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.sv-tile[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.sv-tile .k { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-tile .v { font-size: 20px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sv-tile .v small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.sv-tile .q { font-size: 11.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.sv-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.sv-lbl { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); min-width: 52px; }
+.sv-seg { display: inline-flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.sv-seg button, .sv-btn { border: 0; background: transparent; color: var(--ink); font: 600 12.5px var(--sans); padding: 7px 10px; border-radius: 8px; min-height: 34px; cursor: pointer; }
+.sv-seg button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); }
+.sv-btn { background: var(--chip); }
+.sv-btn.primary { background: var(--chip-on); color: var(--chip-on-ink); }
+.sv-btn.danger { color: var(--bad); }
+.sv-btn:disabled { opacity: .45; }
+#sv-min { min-height: 34px; padding: 6px 10px; grid-column: 1 / -1; }
+.sv-legend { display: grid; gap: 3px; }
+.sv-bar { height: 8px; border-radius: 4px; }
+.sv-ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.sv-note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.sv-note b { color: var(--ink); }
+#sv-slice { flex: 1; min-width: 120px; accent-color: var(--brass); }
+#sv-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 7; top: calc(120px + env(safe-area-inset-top, 0px));
+  background: var(--chip-on); color: var(--chip-on-ink); border-radius: 999px; padding: 9px 16px; font: 600 13px var(--sans);
+  box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: calc(100% - 32px); text-align: center; pointer-events: none;
+}
+#sv-perm { background: rgba(215,48,31,.1); border: 1px solid rgba(215,48,31,.35); border-radius: 10px; padding: 8px 10px; }
+.sv-spin { display: flex; gap: 12px; align-items: center; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.sv-spin svg { flex: none; }
+#sv-ar { display: grid; gap: 8px; }

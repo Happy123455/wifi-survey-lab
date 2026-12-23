@@ -1,0 +1,30 @@
+.DS_Store
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# Copied local inputs, experiments, tools and private backups.
+/.claude/
+/Downloads/
+/Inbox/
+/bedroom3d/
+/house-capture/
+/lingbot-map/
+/scan3d/
+/tools/
+/android/*-backup-*
+/Marble Bedroom Suite.html
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.jks
+*.p12
+*.keystore
+*.pass
+*.pem
+.env*
+/DU Farmhouse/source/lib/
+/DU Farmhouse/source/prior/*.zip
+*.blend[0-9]

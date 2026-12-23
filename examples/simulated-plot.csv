@@ -1,0 +1,26 @@
+point,note,type,site_east_m,site_north_m,level_m,sea_level_m_approx,latitude,longitude,utm_zone,utm_east_m,utm_north_m,distance_from_previous_m,distance_error_m,taken,source,sensors,gps_fixes,gps_radius_m,level_error_m,sea_level_error_m,photo_count
+P1,"",corner,1000.000,1000.000,0.000,,,,,,,,,2026-04-24T03:06:40.000Z,touch,"Camera + Pressure",,,,,0
+P2,"",corner,1004.000,1000.000,0.200,,,,,,,4.000,0.07,2026-04-24T03:06:45.000Z,touch,"Camera + Pressure",,,0.030,,0
+P3,"",corner,1004.000,997.000,0.400,,,,,,,3.000,0.06,2026-04-24T03:06:50.000Z,touch,"Camera + Pressure",,,0.038,,0
+P4,"",corner,1000.000,997.000,0.100,,,,,,,4.000,0.07,2026-04-24T03:06:55.000Z,touch,"Camera + Pressure",,,0.047,,0
+P5,"",level,1002.000,998.500,0.500,,,,,,,2.500,0.06,2026-04-24T03:07:00.000Z,touch,"Camera + Pressure",,,0.051,,0
+
+from,to,horizontal_m,rise_m,slope_length_m,grade_percent,bearing_degrees,horizontal_error_m,rise_error_m
+P1,P2,4.000,0.200,4.005,5.000,90.000,0.075,0.030
+P2,P3,3.000,0.200,3.007,6.667,180.000,0.064,0.026
+P3,P4,4.000,-0.300,4.011,-7.500,270.000,0.075,0.029
+P4,P1,3.000,-0.100,3.002,-3.333,360.000,0.118,0.047
+
+perimeter_m
+14.000
+
+unit,area
+"Square metre",12.000000
+"Square feet",129.16692
+"Square yard (gaj / var)",14.351881
+"Acre",0.0029652646
+"Hectare",0.0012000000
+"Guntha",0.11861058
+"Vigha (16 guntha)",0.0074131614
+"Cent",0.29652646
+"Square kilometre",0.000012000000

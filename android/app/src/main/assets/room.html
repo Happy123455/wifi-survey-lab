@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Room Signal Map</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="survey.css">
+<link rel="stylesheet" href="compass.css">
+<style>
+  html, body { overflow: hidden; }
+  #stage { position: fixed; inset: 0; touch-action: none; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #title { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; z-index: 5; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+  #title > * { pointer-events: auto; }
+  #title .name { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-weight: 700; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #title .btn { min-height: 36px; padding: 7px 12px; border: 1px solid var(--line); }
+  #missing { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<div id="stage" aria-label="3D model of the room"></div>
+<div id="title"><button class="btn" id="back" aria-label="Back to rooms">←</button><div class="name" id="rname"></div></div>
+<script src="three/three.min.js"></script>
+<script src="three/OrbitControls.js"></script>
+<script src="rooms-lib.js"></script>
+<script>
+(function () {
+  'use strict';
+  const id = new URLSearchParams(location.search).get('id');
+  const R = id && Rooms.get(id);
+  document.getElementById('back').onclick = () => location.href = 'rooms.html';
+  if (!R) { document.body.insertAdjacentHTML('beforeend', '<div id="missing"><div><p>This room isn’t saved on this phone any more.</p><a class="btn primary" href="rooms.html">Back to rooms</a></div></div>'); return; }
+  document.getElementById('rname').textContent = R.name;
+  window.__roomShape = R;
+
+  const C = R.corners, H = R.ceil;
+  const xs = C.map(p => p[0]), zs = C.map(p => p[1]);
+  const X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
+  const CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2, SPAN = Math.max(X1 - X0, Z1 - Z0, 2);
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+  const stage = document.getElementById('stage');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.setClearColor(dark ? 0x17181b : 0xf3f1ec);
+  stage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(48, 1, 0.05, 200);
+  scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x30323a : 0xb9b2a5, dark ? 0.9 : 1.0));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(CX - 4, 8, CZ - 6); scene.add(sun);
+
+  /* ---- floor: drawn as a picture with a 50 cm grid and the wall lengths ---- */
+  const M = 0.9, FW = X1 - X0 + 2 * M, FD = Z1 - Z0 + 2 * M, PX = 160; // pixels per metre
+  const fc = document.createElement('canvas'); fc.width = Math.min(4096, Math.round(FW * PX)); fc.height = Math.min(4096, Math.round(FD * PX));
+  const k = fc.width / FW, g = fc.getContext('2d');
+  const F = ([x, z]) => [(x - X0 + M) * k, (z - Z0 + M) * k];
+  g.beginPath(); C.forEach((p, i) => { const [a, b] = F(p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath();
+  g.fillStyle = dark ? '#34363c' : '#e4ddd0'; g.fill();
+  g.save(); g.clip(); g.strokeStyle = dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.08)'; g.lineWidth = 2;
+  for (let x = Math.floor(X0 * 2) / 2; x <= X1; x += 0.5) { g.beginPath(); g.moveTo(...F([x, Z0])); g.lineTo(...F([x, Z1])); g.stroke(); }
+  for (let z = Math.floor(Z0 * 2) / 2; z <= Z1; z += 0.5) { g.beginPath(); g.moveTo(...F([X0, z])); g.lineTo(...F([X1, z])); g.stroke(); }
+  g.restore();
+  // wall lengths, just outside each wall
+  let area2 = 0; C.forEach((p, i) => { const q = C[(i + 1) % C.length]; area2 += p[0] * q[1] - q[0] * p[1]; });
+  const outward = area2 > 0 ? 1 : -1;
+  g.font = `600 ${Math.round(k * 0.17)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = dark ? '#cfcac0' : '#5d5a54';
+  C.forEach((p, i) => {
+    const q = C[(i + 1) % C.length], ex = q[0] - p[0], ez = q[1] - p[1], L = Math.hypot(ex, ez); if (L < 0.4) return;
+    const nx = outward * ez / L, nz = -outward * ex / L, mx = (p[0] + q[0]) / 2 + nx * 0.32, mz = (p[1] + q[1]) / 2 + nz * 0.32;
+    const [a, b] = F([mx, mz]); let ang = Math.atan2(ez, ex); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+    g.save(); g.translate(a, b); g.rotate(ang); g.fillText(L.toFixed(2) + ' m', 0, 0); g.restore();
+  });
+  const ftex = new THREE.CanvasTexture(fc); ftex.encoding = THREE.sRGBEncoding; ftex.anisotropy = 4;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FD), new THREE.MeshLambertMaterial({ map: ftex, transparent: true }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(X0 - M + FW / 2, 0, Z0 - M + FD / 2); scene.add(floor);
+
+  /* ---- walls: see-through panels with a solid skirting and top edge ---- */
+  const walls = new THREE.Group(); scene.add(walls);
+  const wallMat = new THREE.MeshLambertMaterial({ color: dark ? 0x8d8a84 : 0xfbf8f2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const skirtMat = new THREE.MeshLambertMaterial({ color: dark ? 0x9a958c : 0xc9c0b0 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: dark ? 0xd0ccc4 : 0x6b665e });
+  C.forEach((p, i) => {
+    const q = C[(i + 1) % C.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.01) return;
+    const ang = -Math.atan2(q[1] - p[1], q[0] - p[0]), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(L, 1), wallMat); w.position.set(mx, 0.5, mz); w.rotation.y = ang; w.userData.wall = true; walls.add(w);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(L, 0.08, 0.03), skirtMat); s.position.set(mx, 0.04, mz); s.rotation.y = ang; walls.add(s);
+  });
+  const top = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(C.map(([x, z]) => new THREE.Vector3(x, 1, z))), edgeMat); walls.add(top);
+  const posts = []; C.forEach(([x, z]) => posts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1, z)));
+  walls.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(posts), edgeMat));
+
+  /* ---- camera modes (the survey layer reads plan = fov 32, dollhouse = fov 48) ---- */
+  const orbit = new THREE.OrbitControls(cam, renderer.domElement);
+  orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.49; orbit.minDistance = 1.5; orbit.maxDistance = 40;
+  let mode = 'plan', sheetH = -1;
+  // The free part of the screen: below the title, above the survey sheet.
+  function free() {
+    const h = innerHeight, top = 64, sh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')) || 0;
+    const bottom = Math.max(top + 160, h - sh);
+    return { h: bottom - top, mid: (top + bottom) / 2 };
+  }
+  // Shift the picture so the middle of the view sits in the middle of the free part.
+  function offsetView() {
+    const w = innerWidth, h = innerHeight, f = free();
+    cam.setViewOffset(w, h, 0, h / 2 - f.mid, w, h); cam.updateProjectionMatrix();
+    return f;
+  }
+  function setMode(m, extraTop) { // extraTop: room to leave above the ceiling (the floating terrain)
+    mode = m === 'plan' ? 'plan' : 'orbit';
+    const HT = H + (extraTop || 0);
+    const f = offsetView(), frac = f.h / innerHeight;
+    if (mode === 'plan') {
+      cam.fov = 32; cam.updateProjectionMatrix();
+      const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const d = Math.max((Z1 - Z0 + 1.2) / (2 * t * frac), (X1 - X0 + 1.2) / (2 * t * cam.aspect)) + 1.45;
+      orbit.target.set(CX, 0, CZ); cam.position.set(CX, d, CZ + 0.001);
+      orbit.enableRotate = false; walls.scale.y = 1.45; // plan view cuts the walls at 1.45 m, like the bedroom map
+    } else {
+      cam.fov = 48; cam.updateProjectionMatrix();
+      // far enough back that the room's diagonal fits across and its height fits in the free part
+      const t = Math.tan(THREE.MathUtils.degToRad(24)), diag = Math.hypot(X1 - X0, Z1 - Z0) + 0.4;
+      const d = Math.max(diag / (2 * t * cam.aspect), (diag * 0.75 + HT * 0.6) / (2 * t * frac));
+      const dir = new THREE.Vector3(-0.45, 0.72, 0.55).normalize(), ty = HT * 0.3 + (extraTop || 0) * 0.25;
+      orbit.target.set(CX, ty, CZ); cam.position.set(CX + dir.x * d, ty + dir.y * d, CZ + dir.z * d);
+      orbit.enableRotate = true; walls.scale.y = H;
+    }
+    orbit.update();
+  }
+  function resize() {
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    setMode(mode);
+  }
+  addEventListener('resize', resize);
+  (function loop() {
+    const sh = getComputedStyle(document.documentElement).getPropertyValue('--sheet-h');
+    if (sh !== sheetH) { sheetH = sh; if (mode === 'plan') setMode('plan'); else offsetView(); } // survey sheet opened or folded
+    orbit.update(); renderer.render(scene, cam); requestAnimationFrame(loop);
+  })();
+  resize(); setMode('plan');
+  window.__room = { scene, cam, renderer, orbit, setMode, shape: R, frameTerrain: () => setMode('orbit', 1.6) };
+})();
+</script>
+<script src="compass.js"></script>
+<script src="speed.js"></script>
+<script src="survey.js"></script>
+</body>
+</html>

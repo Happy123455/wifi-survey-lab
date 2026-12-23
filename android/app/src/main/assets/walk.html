@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Walk &amp; map</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="compass.css">
+<link rel="stylesheet" href="sheet.css">
+<style>
+  [hidden] { display: none !important; }
+  html, body { overflow: hidden; touch-action: none; }
+  #map, #topo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #topo { display: none; background: var(--bg); }
+  body.topo #topo { display: block; }
+  body.topo #map { visibility: hidden; }
+  .top { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; z-index: 5; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font: 600 13px var(--sans); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .top .grow { flex: 1; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 11px; font: 600 12.5px var(--sans); cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--chip-on); color: var(--chip-on-ink); }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px; box-shadow: 0 -8px 28px rgba(0,0,0,.14); max-height: 70vh; overflow: auto; touch-action: pan-y; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  body.marking .tiles, body.marking .legend, body.marking #info, body.marking #maprow, body.marking #spdrow, body.marking #recbtns, body.aligning #spdrow { display: none; }
+  .box { display: grid; gap: 8px; background: var(--chip); border-radius: 14px; padding: 10px 12px; }
+  .box .btn { background: var(--panel); }
+  .box .btn.primary { background: var(--chip-on); }
+  #spdrow { display: grid; gap: 4px; }
+  #spdrow .btn { flex: none; min-height: 38px; padding: 6px 12px; }
+  #spdrow select { flex: 1; min-width: 0; }
+  .tile { background: var(--chip); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+  .tile .k { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .v { font: 700 20px var(--sans); white-space: nowrap; }
+  .tile .v small { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .tile .q { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row .btn { flex: 1; }
+  .modes { display: grid; gap: 8px; }
+  .mode { text-align: left; background: var(--chip); border: 2px solid transparent; border-radius: 14px; padding: 11px 13px; cursor: pointer; }
+  .mode[aria-pressed=true] { border-color: var(--accent); }
+  .mode .t { font-weight: 700; font-size: 15px; }
+  .mode .s { color: var(--muted); font-size: 12.5px; }
+  .legend { display: flex; align-items: center; gap: 6px; font: 600 11px var(--mono); color: var(--muted); }
+  .legend .bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #d7301f, #fc8d59, #fee08b, #91cf60, #1a9850); }
+  .warn { background: rgba(215,48,31,.1); color: var(--ink); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .warn .btn { min-height: 32px; padding: 5px 10px; margin-left: 6px; }
+  #camwrap { position: fixed; right: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); width: 96px; height: 128px; border-radius: 12px; overflow: hidden; z-index: 4;
+    background: #000; color: #fff; font-size: 11px; display: grid; place-items: center; text-align: center; padding: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .attr { position: fixed; right: 6px; z-index: 3; font-size: 10px; color: #444; background: rgba(255,255,255,.75); padding: 1px 5px; border-radius: 4px; }
+  .attr a { color: inherit; }
+  input[type=text] { width: 100%; }
+  label.lbl { display: block; margin-bottom: 4px; }
+  .maprow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .maprow .seg { box-shadow: none; }
+  #alignbox { display: grid; gap: 8px; background: var(--chip); border-radius: 14px; padding: 10px 12px; }
+  #alignbox .pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #alignbox .pad .btn { min-height: 38px; padding: 4px 0; font-size: 15px; }
+  #alignbox .ro { font: 600 12px var(--mono); color: var(--muted); }
+  body.aligning #map { cursor: move; }
+  select { font: 600 14px var(--sans); color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<canvas id="topo"></canvas>
+<div class="attr" id="attr" hidden></div>
+<div id="camwrap" hidden>Starting camera…</div>
+
+<div class="top">
+  <button class="pill" id="back" aria-label="Back to rooms">←</button>
+  <div class="pill grow" id="title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Walk &amp; map</div>
+  <div class="seg" id="viewseg" hidden>
+    <button data-view="map" aria-pressed="true">Map</button>
+    <button data-view="topo" aria-pressed="false">3D topo</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <!-- setup -->
+  <div id="setup" class="modes" hidden>
+    <div><div class="lbl">New walk</div><div style="font:700 19px var(--sans)">How big is the area?</div></div>
+    <button class="mode" data-mode="gps" aria-pressed="true">
+      <div class="t">Large area · GPS</div>
+      <div class="s">Campus, street, park. Uses satellites (works with Wi-Fi off, no internet needed to record). Accuracy about 3–5 m outdoors. Shown on a street map.</div>
+    </button>
+    <button class="mode" data-mode="cam" aria-pressed="false">
+      <div class="t">Small area · camera</div>
+      <div class="s">House, floor, hall. The camera tracks your steps to about 10 cm. No GPS, no Wi-Fi needed. Hold the phone up, camera facing forward.</div>
+    </button>
+    <div><label class="lbl" for="name">Name</label><input type="text" id="name" maxlength="60" placeholder="e.g. College campus"></div>
+    <div id="gpsopt"><label class="lbl" for="acc">Only keep GPS points better than</label>
+      <select id="acc"><option value="5">± 5 m (strict)</option><option value="10" selected>± 10 m (recommended)</option><option value="20">± 20 m (loose)</option></select></div>
+    <div class="row"><button class="btn" id="goarea">Mark area first</button><button class="btn primary" id="go">Start walking</button></div>
+  </div>
+
+  <!-- live / review -->
+  <div id="live" hidden style="display:grid;gap:10px">
+    <div class="tiles">
+      <button class="tile" data-layer="speed" style="border:0;text-align:left;cursor:pointer"><div class="k" id="sk">Speed</div><div class="v" id="sv">–</div><div class="q" id="sq"></div></button>
+      <button class="tile" data-layer="cell" style="border:0;text-align:left;cursor:pointer"><div class="k" id="ck">Mobile</div><div class="v" id="cv">–</div><div class="q" id="cq"></div></button>
+      <button class="tile" data-layer="wifi" style="border:0;text-align:left;cursor:pointer"><div class="k" id="wk">Wi-Fi</div><div class="v" id="wv">–</div><div class="q" id="wq"></div></button>
+      <div class="tile"><div class="k" id="pk">Position</div><div class="v" id="pv">–</div><div class="q" id="pq"></div></div>
+    </div>
+    <div class="warn" id="warn" hidden></div>
+    <div class="note" id="info"></div>
+    <div id="spdrow">
+      <div class="row">
+        <select id="spd" aria-label="When to test speed">
+          <option value="normal">Auto speed test</option><option value="often">Auto, twice as often</option><option value="tap">Only when I tap</option></select>
+        <button class="btn" id="spdtest">Test speed here</button>
+      </div>
+      <div class="note" id="spdnote" style="font-size:12px"></div>
+    </div>
+    <div class="maprow" id="maprow" hidden>
+      <div class="seg" id="baseseg">
+        <button data-base="street" aria-pressed="true">Street</button>
+        <button data-base="sat" aria-pressed="false">Satellite</button>
+      </div>
+      <button class="btn" id="alignbtn" style="min-height:34px;padding:6px 12px">Align map</button>
+      <button class="btn primary" id="areabtn" style="min-height:34px;padding:6px 12px">Mark area</button>
+    </div>
+    <div id="areabox" class="box" hidden>
+      <div class="note" id="areainfo"></div>
+      <div class="row"><button class="btn" id="areahere">I’m at a corner</button><button class="btn" id="areahull">Around my path</button><button class="btn danger" id="arearemove" hidden>Remove corner</button></div>
+      <div class="row"><button class="btn" id="areaundo">Undo</button><button class="btn" id="areaclear">Clear</button><button class="btn primary" id="areadone">Done</button></div>
+    </div>
+    <div id="alignbox" hidden>
+      <div class="note"><b>Line the map up with your points.</b> Drag with one finger to slide the map; twist or pinch with two fingers to turn or resize it. Or use the buttons for small steps.</div>
+      <div class="pad">
+        <button class="btn" data-al="w" aria-label="Move map west">←</button>
+        <button class="btn" data-al="n" aria-label="Move map north">↑</button>
+        <button class="btn" data-al="s" aria-label="Move map south">↓</button>
+        <button class="btn" data-al="e" aria-label="Move map east">→</button>
+        <button class="btn" data-al="ccw" aria-label="Turn map anticlockwise">⟲</button>
+        <button class="btn" data-al="cw" aria-label="Turn map clockwise">⟳</button>
+        <button class="btn" data-al="small" aria-label="Make map smaller">−</button>
+        <button class="btn" data-al="big" aria-label="Make map bigger">+</button>
+      </div>
+      <div class="ro" id="alignro"></div>
+      <div class="row"><button class="btn" id="alignreset">Reset</button><button class="btn primary" id="aligndone">Done</button></div>
+    </div>
+    <div class="legend"><span id="lgname">Mobile</span><span id="lglo">−120</span><div class="bar"></div><span id="lghi">−80 dBm</span></div>
+    <div class="row" id="recbtns" hidden>
+      <button class="btn" id="pause">Pause</button>
+      <button class="btn primary" id="stop">Stop &amp; save</button>
+    </div>
+    <div class="row" id="donebtns" hidden>
+      <button class="btn primary" id="more" hidden>+ Add points</button>
+      <button class="btn" id="follow">Fit</button>
+      <button class="btn" id="exp">Export</button>
+      <button class="btn danger" id="del">Delete</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="three/three.min.js"></script>
+<script src="three/OrbitControls.js"></script>
+<script src="rooms-lib.js"></script>
+<script src="survey-math.js"></script>
+<script src="tiles.js"></script>
+<script src="sheet.js"></script>
+<script src="compass.js"></script>
+<script src="speed.js"></script>
+<script src="walk.js"></script>
+</body>
+</html>

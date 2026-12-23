@@ -1,0 +1,25 @@
+DU FARMHOUSE    /    DARSHAN UNIVERSITY    /    23 DEC 2026
+
+Open DU-Farmhouse-DGPS.html in a recent browser with WebGL 2. The site, 65 DGPS stations, ground levels and controls are embedded. No server or network connection is needed. If the attachment preview does not run the viewer, save the file first and open it in a browser. The flat contour map remains available in browsers without 3D support.
+
+For Android the optional DU-Farmhouse-Offline.apk is a separate offline viewer. It requests no permissions and uses Android System WebView. For iPhone save the optional DU-Farmhouse-iPhone.usdz to Files and tap the model. This is a rotatable tabletop model at 1:500 with fixed 5× relief. The separate HTML viewer provides the sliders and station table.
+
+Choose 2D map to pan the offline Google Maps screenshot mosaic. Tap 3D to tilt into the site at the same position and zoom. Satellite hides or restores the background. Elevation switches between height colours and field cover. Red line shows the approximate eastern edge marked on the screenshots, including an unsurveyed continuation. Courtyard centres the lawn, play equipment, pool and house. The play equipment, trees, paving and pool details are illustrative. Aerial coverage ends at the edges of the supplied screenshots. The fit uses visible landmarks and preserves the DGPS coordinates.
+
+Drag to orbit. Pinch to zoom. Use two fingers to pan. Tap House for the recessed veranda or Trees for the near fence. Return with 3D site. In Top view and Contours drag to pan. Tap a mark to see its DGPS level. Use the station list to distinguish overlapping records. White dots are ground samples, green dots are other records, and gold diamonds are PGVCL posts.
+
+Vertical exaggeration ranges from 1× to 30×. True height restores the unexaggerated model. Select contour spacing of 10, 20 or 50 cm. The measured sample range is 62.453 to 63.604 m. The surface is estimated from 47 wall and fence samples within their convex hull. Heights of building, pole, base and test stations do not shape the terrain. Contour spacing is a display setting. Verify slopes between sparse observations in the field.
+
+Adjust site alignment moves the survey over the campus. The initial fit centres the house on BD, BD0, BD1 and BD3 and follows the direction from FW10 to FW13. Use Reset to house and fence to restore it. The overlay does not modify survey coordinates, height readings, horizontal distances or the north-up contour plan. In the browser use Save aligned HTML copy to share the current alignment, relief and contour settings.
+
+The campus, 11 m square house with recessed porch, tree locations, gates, walls, fence connections and pole heights are illustrative. The gate pairs are Wall0–Wall1, FW0–FW10 and FWO15–FWO16. The ground surface extent is the sample coverage. No parcel boundary has been verified.
+
+FILES IN THE DATA ARCHIVE
+DU-Farmhouse-DGPS.html    Full interactive viewer
+DU-Farmhouse-Campus.glb   Standalone model at true terrain scale, including DGPS metadata
+DGPS-levels.csv           All 65 original levels and coordinates plus fit flags
+DGPS-original.csv         Instrument rows in station, north, east, height order
+DGPS-contours.dxf         3D contour lines and survey stations. HOUSE connects the original corner marks
+DGPS-elevation.png        Ground level map
+
+Coordinates are in metres. WGS84 UTM 42N is assumed. Z follows the instrument file, with vertical datum unconfirmed. Use the table for exact readings. Station symbols follow the displayed terrain. This package contains precise site coordinates. Share only with intended recipients.
